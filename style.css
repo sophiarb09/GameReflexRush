@@ -1,43 +1,90 @@
- * { 
-    margin: 0; 
-    padding: 0; 
-    box-sizing: border-box; 
-    font-family: system-ui, Arial, sans-serif; 
-    }
-    body {
-      height: 100vh;
-      background: #0f0f0f;
-      color: #fff;
-      user-select: none;
-    }
-    #game {
-      height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 2.2rem;
-      text-align: center;
-      transition: background 0.15s;
-    }
-    #overlay {
-      position: fixed;
-      inset: 0;
-      background: rgba(0,0,0,0.9);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-direction: column;
-      gap: 18px;
-      padding: 20px;
-      text-align: center;
-    }
-    button {
-      padding: 14px 28px;
-      font-size: 1.1rem;
-      border: none;
-      border-radius: 12px;
-      cursor: pointer;
-    }
-    .stats { 
-        font-size: 1rem; opacity: 0.85; 
-    }
+* { 
+  margin: 0; padding: 0; box-sizing: border-box; font-family: system-ui, Arial, sans-serif;
+}
+
+body {
+  height: 100vh;
+  background: linear-gradient(to bottom, #000000, #0b1c3f);
+  color: #fff;
+  user-select: none;
+  overflow: hidden;
+}
+
+#game {
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.2rem;
+  text-align: center;
+  transition: background 0.2s;
+}
+
+#overlay {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.9);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  text-align: center;
+  transition: all 0.2s;
+}
+
+button {
+  padding: 12px 24px;
+  font-size: 1rem;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  background-color: #1a1a1a;
+  color: #fff;
+  transition: transform 0.1s, background-color 0.2s;
+}
+
+button:active {
+  transform: scale(0.95);
+  background-color: #333;
+}
+
+#overlay input {
+  padding: 10px;
+  font-size: 1rem;
+  border-radius: 8px;
+  border: none;
+  outline: none;
+  text-align: center;
+}
+
+.top-left, .top-right {
+  position: absolute;
+  top: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.top-left { left: 16px; }
+.top-right { right: 16px; }
+
+.circle-btn {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 1.2rem;
+}
+
+#rankingBtn {
+  border-radius: 12px;
+  padding: 8px 14px;
+  font-size: 0.9rem;
+}
+
+ol { padding-left: 20px; }

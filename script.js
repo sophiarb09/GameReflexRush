@@ -1,194 +1,160 @@
-  const game = document.getElementById('game');
-  const overlay = document.getElementById('overlay');
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm'
 
-  const hitSound = new Audio('sounds/hit.mp3');
-  const failSound = new Audio('sounds/fail.mp3');
-  const bgMusic = new Audio('sounds/bg.mp3');
+const game = document.getElementById('game')
+const overlay = document.getElementById('overlay')
 
-  bgMusic.loop = true;
-  bgMusic.volume = 0.15;
+const SUPABASE_URL = 'https://ggzzjboubjikchwumwqac.supabase.co'
+const SUPABASE_KEY = 'YOUR_ANON_KEY'
+const db = createClient(SUPABASE_URL, SUPABASE_KEY)
 
-  hitSound.volume = 0.6;
-  failSound.volume = 0.6;
+const hitSound = new Audio('./sound/hit.mp3')
+const failSound = new Audio('./sound/fail.mp3')
+const bgMusic = new Audio('./sound/bg.mp3')
+bgMusic.loop = true
 
-  bgMusic.play().catch(() => {});
-  hitSound.play().catch(() => {});
-  failSound.play().catch(() => {});
+let audioUnlocked = false
+let muted = localStorage.getItem('muted') === 'true'
+let canClick = false, score = 0, greenTime = 0, lastReaction = 0, timeout=null, reactionTimeout=null
+let nickname = localStorage.getItem('nickname') || ''
 
-  const lang = navigator.language.startsWith('pt') ? 'pt' : navigator.language.startsWith('es') ? 'es' : 'en';
-
-  const text = {
-    pt: {
-      title: 'Reflexo Insano',
-      start: 'Começar',
-      wait: 'Espere...',
-      tap: 'AGORA!',
-      early: 'Cedo demais!',
-      score: 'Pontuação',
-      record: 'Recorde',
-      plays: 'Partidas',
-      again: 'Jogar novamente'
-    },
-    en: {
-      title: 'Insane Reflex',
-      start: 'Start',
-      wait: 'Wait...',
-      tap: 'NOW!',
-      early: 'Too soon!',
-      score: 'Score',
-      record: 'Record',
-      plays: 'Plays',
-      again: 'Play again'
-    },
-    es: {
-      title: 'Reflejo Loco',
-      start: 'Empezar',
-      wait: 'Espera...',
-      tap: '¡AHORA!',
-      early: '¡Demasiado pronto!',
-      score: 'Puntaje',
-      record: 'Récord',
-      plays: 'Partidas',
-      again: 'Jugar de nuevo'
-    }
-  }[lang];
-
-  let adsCounter = Number(localStorage.getItem('adsCounter')) || 0;
-
-  let canClick = false;
-  let score = 0;
-  let timeout;
-  let lastTap = 0;
-
-  let record = Number(localStorage.getItem('record')) || 0;
-  let plays = Number(localStorage.getItem('plays')) || 0;
-
-  let muted = localStorage.getItem('muted') === 'true';
-
-  let audioUnlocked = false;
-
-  function unlockAudio() {
-  if (audioUnlocked) return;
-  audioUnlocked = true;
-
-  hitSound.play().then(() => hitSound.pause()).catch(() => {});
-  failSound.play().then(() => failSound.pause()).catch(() => {});
-  bgMusic.play().then(() => {
-    bgMusic.pause();
-    bgMusic.currentTime = 0;
-  }).catch(() => {});
+function unlockAudio() {
+  if (audioUnlocked) return
+  audioUnlocked = true
+  ;[hitSound, failSound, bgMusic].forEach(a=>{
+    a.play().then(()=>{a.pause(); a.currentTime=0}).catch(()=>{})
+  })
 }
 
-  function maybeShowAd() {
-  adsCounter++;
-  localStorage.setItem('adsCounter', adsCounter);
+function applyMute() {
+  const v = muted ? 0 : 1
+  hitSound.volume = 0.6*v
+  failSound.volume = 0.6*v
+  bgMusic.volume = 0.15*v
+}
+applyMute()
 
-  if (adsCounter % 5 === 0) {
-    showAd();
-  }
+function showOverlay(html) {
+  overlay.innerHTML = html
+  overlay.style.display='flex'
+  overlay.style.pointerEvents='auto'
 }
 
-  function applyMute() {
-    const vol = muted ? 0 : 1;
-    hitSound.volume = 0.6 * vol;
-    failSound.volume = 0.6 * vol;
-    bgMusic.volume = 0.15 * vol;
-  }
-  applyMute();
-  function toggleMute() {
-  muted = !muted;
-  localStorage.setItem('muted', muted);
-  applyMute();
-  showMenu();
+function hideOverlay() {
+  overlay.style.display='none'
+  overlay.style.pointerEvents='none'
 }
 
-  function showMenu() {
-
-  overlay.innerHTML = `
-  <h1>${text.title}</h1>
-  <p class="stats">${text.record}: ${record} • ${text.plays}: ${plays}</p>
-  <button onclick="startGame()">${text.start}</button>
-  <button onclick="toggleMute()">
-    ${muted ? '🔇 Som desligado' : '🔊 Som ligado'}
-  </button>
-`;
-  }
-
-  function vibrate(ms) {
-  if (navigator.vibrate) navigator.vibrate(ms);
+function showNicknameScreen(){
+  showOverlay(`
+    <h1>👤 Seu Nickname</h1>
+    <input id="nicknameInput" maxlength="12" placeholder="Ex: Sophii" />
+    <button onclick="saveNickname()">Salvar</button>
+  `)
 }
 
-  function startGame() {
-    unlockAudio();
-    overlay.style.display = 'none';
-    score = 0;
-    plays++;
-    localStorage.setItem('plays', plays);
-
-    bgMusic.currentTime = 0;
-    bgMusic.play().catch(() => {});
-
-    nextRound();
-  }
-
-  function nextRound() {
-    const intensity = Math.min(1, 0.15 + score * 0.01);
-    bgMusic.volume = muted ? 0 : intensity;
-    canClick = false;
-    game.style.background = '#8e0000';
-    game.textContent = text.wait;
-
-    const base = Math.max(600, 3000 - score * 120);
-    const delay = base + Math.random() * 400;
-    timeout = setTimeout(() => {
-      game.style.background = '#00c853';
-      game.textContent = text.tap;
-      canClick = true;
-    }, delay);
-  }
-
-  game.addEventListener('touchstart', handleClick);
-  game.addEventListener('mousedown', handleClick);
-
- function handleClick() {
-  if (overlay.style.display === 'flex') return;
-
-  const now = Date.now();
-  vibrate(30);
-  if (now - lastTap < 300) return;
-  lastTap = now;
-
-  if (!canClick) {
-    gameOver(text.early);
-  } else {
-    hitSound.currentTime = 0;
-    hitSound.play().catch(() => {});
-
-    score++;
-    nextRound();
-  }
+function saveNickname(){
+  const name = document.getElementById('nicknameInput').value.trim()
+  if(!name) return
+  nickname = name.slice(0,12)
+  localStorage.setItem('nickname', nickname)
+  showMenu()
 }
-function gameOver(msg) {
-  
-  vibrate([100, 50, 100]);
-  maybeShowAd();
-  clearTimeout(timeout);
 
-  failSound.currentTime = 0;
-  failSound.play().catch(() => {});
-  bgMusic.pause();
+function showMenu(){
+  game.style.background='linear-gradient(to bottom, #5b2c91ff, #3f5fa0ff)'
+  showOverlay(`
+    <div class="top-left">
+      <button class="circle-btn" onclick="toggleMute()">${muted?'🔇':'🔊'}</button>
+      <button id="rankingBtn" onclick="showRankings()">🏆</button>
+    </div>
+    <div class="top-right">
+      <button class="circle-btn" onclick="showMenu()">⬅</button>
+    </div>
+    <button onclick="startGame()">▶ Começar</button>
+  `)
+}
 
-  if (score > record) {
-    record = score;
-    localStorage.setItem('record', record);
+function startGame(){
+  unlockAudio()
+  hideOverlay()
+  score=0
+  lastReaction=0
+  bgMusic.currentTime=0
+  bgMusic.play().catch(()=>{})
+  nextRound()
+}
+
+function nextRound(){
+  canClick=false
+  game.style.background='linear-gradient(to bottom, #8e0000, #ff4c4c)'
+  game.textContent='Espere...'
+  clearTimeout(timeout)
+  clearTimeout(reactionTimeout)
+  const delay=Math.max(600,3000-score*120)+Math.random()*400
+  timeout=setTimeout(()=>{
+    canClick=true
+    greenTime=performance.now()
+    game.style.background='linear-gradient(to bottom, #00c853, #66ff88)'
+    game.textContent='AGORA!'
+    reactionTimeout=setTimeout(()=>{if(canClick) gameOver('Demorou demais!')},800)
+  },delay)
+}
+
+game.addEventListener('pointerdown', ()=>{
+  if(!canClick){ gameOver('Cedo demais!'); return }
+  canClick=false
+  lastReaction=Math.round(performance.now()-greenTime)
+  hitSound.currentTime=0
+  hitSound.play().catch(()=>{})
+  score++
+  nextRound()
+})
+
+function gameOver(msg){
+  canClick=false
+  clearTimeout(timeout)
+  clearTimeout(reactionTimeout)
+  bgMusic.pause()
+  failSound.play().catch(()=>{})
+  if(score>0 && lastReaction>0){
+    db.from('rankings').insert([{nickname,score,reaction:lastReaction}])
+      .catch(err=>console.error('Erro insert:',err))
   }
-
-  overlay.innerHTML = `
+  showOverlay(`
     <h1>${msg}</h1>
-    <p>${text.score}: ${score}</p>
-    <p class="stats">${text.record}: ${record}</p>
-    <button onclick="startGame()">${text.again}</button>
-  `;
-  overlay.style.display = 'flex';
+    <p>Pontuação: ${score}</p>
+    <p>⏱ ${lastReaction} ms</p>
+    <button onclick="startGame()">🔁 Jogar novamente</button>
+    <button onclick="showMenu()">⬅ Menu</button>
+  `)
 }
-  showMenu();
+
+async function showRankings(){
+  showOverlay('<h1>🏆 Rankings</h1><p>Carregando...</p>')
+  const {data,error}=await db.from('rankings')
+    .select('nickname,score,reaction')
+    .order('score',{ascending:false})
+    .order('reaction',{ascending:true})
+    .limit(10)
+  if(error){ console.error(error); showOverlay(`<p>Erro ao carregar ranking</p><button onclick="showMenu()">⬅ Menu</button>`); return }
+  const list = data.map((r,i)=>`<li>${i+1}. ${r.nickname} — ${r.score} pts • ${r.reaction} ms</li>`).join('')
+  showOverlay(`
+    <h1>🏆 Rankings</h1>
+    <ol>${list}</ol>
+    <button onclick="showMenu()">⬅ Menu</button>
+  `)
+}
+
+window.startGame=startGame
+window.showMenu=showMenu
+window.showRankings=showRankings
+window.toggleMute=()=>{
+  muted=!muted
+  localStorage.setItem('muted',muted)
+  applyMute()
+  showMenu()
+}
+window.saveNickname=saveNickname
+
+if(!nickname) showNicknameScreen()
+else showMenu()
